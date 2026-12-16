@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field, state_badge, photo_strip with context %}
+{% block title %}{{ loc.name }}{% endblock %}
+{% block content %}
+<nav class="small mb-2 no-print"><a href="{{ url('/locations') }}">掲示場所</a> / {{ loc.code }}</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ loc.name }}</h1>
+    <div class="small text-muted">{{ loc.code }}　{{ loc.area }} {{ loc.floor }}　{{ loc.department.name if loc.department else '' }}　点検周期 {{ loc.inspection_days }}日　前回点検 {{ loc.last_inspected|d or '未実施' }}</div>
+    {% if loc.note %}<div class="small">{{ loc.note }}</div>{% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    {% if user.has_role('poster') %}<a class="btn btn-primary" href="{{ url('/locations/' ~ loc.id ~ '/inspect') }}">点検する</a>{% endif %}
+    <div class="btn-group">
+      <a class="btn btn-outline-primary" target="_blank" href="{{ url('/locations/' ~ loc.id ~ '/pdf') }}">この場所の掲示物を一括PDF</a>
+      <button class="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown"></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" target="_blank" href="{{ url('/locations/' ~ loc.id ~ '/pdf?only=bad') }}">差し替えが必要なものだけ</a></li>
+        {% for k, l in layouts.items() %}<li><a class="dropdown-item" target="_blank" href="{{ url('/locations/' ~ loc.id ~ '/pdf?layout=' ~ k) }}">すべて {{ l[0] }} で</a></li>{% endfor %}
+      </ul>
+    </div>
+    {% if user.has_role('editor') %}<a class="btn btn-outline-secondary" href="{{ url('/locations/' ~ loc.id ~ '/edit') }}">編集</a>{% endif %}
+  </div>
+</div>
+
+{% if tasks|list %}
+<div class="alert alert-warning">
+  <div class="fw-bold mb-1">この場所の未完了作業 {{ tasks|list|length }}件</div>
+  <ul class="mb-1 small">{% for t in tasks %}<li>[{{ t.kind_label }}] {{ t.item.name }}{% if t.version %} → {{ t.version.label }}{% endif %}（期日 {{ t.due_date|d }}）</li>{% endfor %}</ul>
+  <a class="small" href="{{ url('/tasks?loc=' ~ loc.id) }}">作業一覧で完了登録する →</a>
+</div>
+{% endif %}
+
+<div class="card mb-3">
+  <div class="card-header fw-bold">この場所に掲示すべき事項</div>
+  <div class="table-responsive">
+  <table class="table align-middle mb-0">
+    <thead class="table-light"><tr><th>掲示事項</th><th>状態</th><th>現行版</th><th>掲示中</th><th>写真</th><th class="no-print"></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr class="{% if not r.item.active %}text-muted{% endif %}">
+      <td><a href="{{ url('/items/' ~ r.item.id) }}">{{ r.item.code }} {{ r.item.name }}</a>{% if r.link.note %}<div class="small text-muted">{{ r.link.note }}</div>{% endif %}</td>
+      <td>{% if r.item.active %}{{ state_badge(r.state) }}{% else %}<span class="badge text-bg-secondary">廃止</span>{% endif %}</td>
+      <td>{{ r.cur.label if r.cur else '—' }}</td>
+      <td class="small">{% if r.posting %}{{ r.posting.version.label }}（{{ r.posting.posted_on|d }}〜）{% else %}—{% endif %}</td>
+      <td>{% if r.posting %}{{ photo_strip(r.posting.photos()) }}{% endif %}</td>
+      <td class="no-print text-nowrap">
+        {% if user.has_role('poster') and r.cur and r.item.active %}
+        <button class="btn btn-sm btn-outline-success" data-bs-toggle="collapse" data-bs-target="#post{{ r.item.id }}">{{ '掲示を登録' if r.state != 'ok' else '写真追加・再掲示' }}</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% if user.has_role('poster') and r.cur %}
+    <tr class="collapse" id="post{{ r.item.id }}"><td colspan="6" class="bg-light">
+      {% if r.state == 'ok' and r.posting %}
+      <form method="post" action="{{ url('/postings/' ~ r.posting.id ~ '/photos') }}" enctype="multipart/form-data" class="row g-2 mb-2">
+        {{ csrf_field() }}<input type="hidden" name="back" value="/locations/{{ loc.id }}">
+        <div class="col-md-6"><label class="form-label small">掲示写真を追加</label><input class="form-control form-control-sm" type="file" name="photos" accept="image/*" capture="environment" multiple></div>
+        <div class="col-md-auto d-flex align-items-end"><button class="btn btn-sm btn-primary">写真を追加</button></div>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url('/locations/' ~ loc.id ~ '/post') }}" enctype="multipart/form-data" class="row g-2">
+        {{ csrf_field() }}<input type="hidden" name="item" value="{{ r.item.id }}">
+        <div class="col-md-3"><label class="form-label small">掲示日（{{ r.cur.label }}）</label><input class="form-control form-control-sm" type="date" name="posted_on" value="{{ today.isoformat() }}"></div>
+        <div class="col-md-4"><label class="form-label small">写真</label><input class="form-control form-control-sm" type="file" name="photos" accept="image/*" capture="environment" multiple></div>
+        <div class="col-md"><label class="form-label small">メモ</label><input class="form-control form-control-sm" name="note"></div>
+        <div class="col-md-auto d-flex align-items-end"><button class="btn btn-sm btn-success">{{ r.cur.label }}を掲示した</button></div>
+      </form>
+    </td></tr>
+    {% endif %}
+    {% else %}<tr><td colspan="6" class="text-muted">この場所に割り当てられた掲示事項はありません（掲示事項の画面から割り当てます）。</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+{% if extra %}
+<div class="alert alert-warning small">割当のない掲示が残っています（撤去漏れの可能性）：{% for p in extra %}{{ p.item.code }} {{ p.item.name }}（{{ p.version.label }}）{% if not loop.last %}、{% endif %}{% endfor %}</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">点検記録</div>
+      <ul class="list-group list-group-flush small">
+        {% for i in inspections %}
+        <li class="list-group-item d-flex justify-content-between"><a href="{{ url('/inspections/' ~ i.id) }}">{{ i.inspected_on|d }} {{ i.inspector.display_name if i.inspector else '' }}</a>{% if i.overall == 'ok' %}<span class="badge lv lv-ok">適正</span>{% else %}<span class="badge lv lv-danger">要対応あり</span>{% endif %}</li>
+        {% else %}<li class="list-group-item text-muted">点検記録はありません。</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">掲示の履歴</div>
+      <div class="table-responsive history">
+      <table class="table table-sm small mb-0">
+        <thead class="table-light"><tr><th>掲示事項</th><th>版</th><th>期間</th></tr></thead>
+        <tbody>{% for p in history %}<tr><td>{{ p.item.code }} {{ p.item.name }}</td><td>{{ p.version.label }}</td><td class="text-nowrap">{{ p.posted_on|d }}〜{{ p.removed_on|d }}</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

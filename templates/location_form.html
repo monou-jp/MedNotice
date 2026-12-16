@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}掲示場所{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url('/locations') }}">掲示場所</a></nav>
+<h1 class="h4">{{ '掲示場所の編集' if loc else '掲示場所の登録' }}</h1>
+<form method="post" class="card card-body" style="max-width:820px">
+  {{ csrf_field() }}
+  <div class="row g-3">
+    <div class="col-md-3"><label class="form-label">コード <span class="req">*</span></label><input class="form-control" name="code" value="{{ loc.code if loc else '' }}" required></div>
+    <div class="col-md-9"><label class="form-label">名称 <span class="req">*</span></label><input class="form-control" name="name" value="{{ loc.name if loc else '' }}" required placeholder="例：外来待合（1F）"></div>
+    <div class="col-md-4"><label class="form-label">エリア</label><input class="form-control" name="area" list="areas" value="{{ loc.area if loc else '' }}"><datalist id="areas"><option>外来</option><option>病棟</option><option>受付</option><option>共用</option><option>救急</option></datalist></div>
+    <div class="col-md-2"><label class="form-label">階</label><input class="form-control" name="floor" value="{{ loc.floor if loc else '' }}"></div>
+    <div class="col-md-6"><label class="form-label">管理部署</label><select class="form-select" name="department"><option value="">（未設定）</option>{% for d in depts %}<option value="{{ d.id }}" {% if loc and loc.department_id == d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">点検周期（日）</label><input class="form-control" type="number" name="inspection_days" value="{{ loc.inspection_days if loc else default_days }}"></div>
+    <div class="col-md-4"><label class="form-label">表示順</label><input class="form-control" type="number" name="sort_order" value="{{ loc.sort_order if loc else 0 }}"></div>
+    {% if loc %}<div class="col-md-4 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="active" value="1" id="ac" {% if loc.active %}checked{% endif %}><label class="form-check-label" for="ac">使用中</label></div></div>{% endif %}
+    <div class="col-12"><label class="form-label">備考（掲示板の位置など）</label><textarea class="form-control" name="note" rows="2">{{ loc.note if loc else '' }}</textarea></div>
+  </div>
+  <div class="mt-3"><button class="btn btn-primary">保存</button></div>
+</form>
+{% endblock %}

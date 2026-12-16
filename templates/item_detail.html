@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field, level_badge, state_badge, version_badge, check_badge, photo_strip, yesno with context %}
+{% block title %}{{ item.code }} {{ item.name }}{% endblock %}
+{% block content %}
+{% set cur = st.current %}
+<nav class="small mb-2 no-print"><a href="{{ url('/items') }}">掲示事項台帳</a> / {{ item.code }}</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1"><code class="fs-5">{{ item.code }}</code> {{ item.name }}</h1>
+    <div>{% if item.active %}{{ level_badge(st.level) }}{% else %}<span class="badge text-bg-secondary">廃止（{{ item.retired_at|d }}）</span>{% endif %}
+      <span class="badge text-bg-light border">{{ item.category }}</span>
+      {% if item.department %}<span class="badge text-bg-light border">{{ item.department.name }}</span>{% endif %}
+      {% if item.volatile %}<span class="badge text-bg-light border">変わりやすい情報</span>{% endif %}</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    {% if user.has_role('editor') %}
+    <a class="btn btn-primary" href="{{ url('/items/' ~ item.id ~ '/versions/new') }}">改定（新しい版を作成）</a>
+    <a class="btn btn-outline-secondary" href="{{ url('/items/' ~ item.id ~ '/edit') }}">台帳を編集</a>
+    <button class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#reviewModal">見直し完了（変更なし）</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if st.alerts %}
+<div class="card mb-3 border-{{ LEVEL_CLASS[st.level] }}">
+  <ul class="list-group list-group-flush">
+  {% for lv, code, msg in st.alerts %}<li class="list-group-item py-2 text-{{ LEVEL_CLASS[lv] }}">{{ level_badge(lv) }} {{ msg }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">台帳情報</div>
+      <div class="card-body small">
+        <dl class="row mb-0 kv">
+          <dt class="col-5">院内掲示</dt><dd class="col-7">{{ yesno(item.requires_onsite) }}</dd>
+          <dt class="col-5">Web掲載</dt><dd class="col-7">{{ yesno(item.requires_web) }}</dd>
+          <dt class="col-5">見直し周期</dt><dd class="col-7">{{ item.review_months }}か月</dd>
+          <dt class="col-5">次回見直し</dt><dd class="col-7">{{ item.next_review_date|d or '未設定' }}</dd>
+          {% if item.description %}<dt class="col-5">説明</dt><dd class="col-7 pre">{{ item.description }}</dd>{% endif %}
+        </dl>
+        <hr>
+        <div class="fw-bold mb-1">根拠</div>
+        {% for b in item.bases() %}
+        <div class="basis-line {% if not b.is_valid_on(today) %}text-muted{% endif %}">
+          <a href="{{ url('/basis/' ~ b.id) }}">[{{ b.category }}] {{ b.title }}</a>
+          {% if b.is_sample %}<span class="badge text-bg-warning">サンプル</span>{% endif %}
+          <div class="text-muted">{{ b.reference }}　{{ b.valid_from|d }}〜{{ b.valid_to|d }}</div>
+        </div>
+        {% else %}<div class="text-muted">根拠が紐づいていません。</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-bold">現行版 {% if cur %}{{ cur.label }}{% endif %}</span>
+        {% if cur %}
+        <div class="btn-group btn-group-sm no-print">
+          <a class="btn btn-outline-primary" href="{{ url('/versions/' ~ cur.id ~ '/pdf') }}" target="_blank">掲示PDF</a>
+          <button class="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown"></button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            {% for k, l in [('A4P','A4 縦'),('A4L','A4 横'),('A3P','A3 縦'),('A3L','A3 横')] %}<li><a class="dropdown-item" target="_blank" href="{{ url('/versions/' ~ cur.id ~ '/pdf?layout=' ~ k) }}">{{ l }}</a></li>{% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+      {% if cur %}
+      <div class="card-body">
+        <div class="small text-muted mb-2">適用 {{ cur.effective_from|d }}〜{% if cur.valid_until %}　<span class="{% if cur.valid_until < today %}text-danger fw-bold{% endif %}">掲示期限 {{ cur.valid_until|d }}</span>{% endif %}　<a href="{{ url('/versions/' ~ cur.id) }}">版の詳細</a></div>
+        <div class="poster-preview">
+          <div class="pp-title">{{ cur.title }}</div>
+          <div class="mn-body">{{ cur_html|safe if cur_html else '' }}</div>
+        </div>
+      </div>
+      {% else %}
+      <div class="card-body text-muted">現行版がありません。{% if user.has_role('editor') %}<a href="{{ url('/items/' ~ item.id ~ '/versions/new') }}">掲示内容を作成</a>してください。{% endif %}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3" id="onsite">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="fw-bold">院内掲示 {% if not item.requires_onsite %}<span class="badge text-bg-light border">不要</span>{% endif %}</span>
+    {% if user.has_role('editor') %}<button class="btn btn-sm btn-outline-secondary no-print" data-bs-toggle="collapse" data-bs-target="#locEdit">掲示場所の割当を変更</button>{% endif %}
+  </div>
+  {% if user.has_role('editor') %}
+  <div class="collapse" id="locEdit">
+    <form method="post" action="{{ url('/items/' ~ item.id ~ '/locations') }}" class="card-body border-bottom bg-light">
+      {{ csrf_field() }}
+      <div class="row row-cols-1 row-cols-md-3 g-1">
+        {% for loc in locations %}
+        <div class="col"><div class="form-check"><input class="form-check-input" type="checkbox" name="locations" value="{{ loc.id }}" id="lc{{ loc.id }}" {% if loc.id in linked_locs %}checked{% endif %}><label class="form-check-label" for="lc{{ loc.id }}">{{ loc.name }}</label></div></div>
+        {% endfor %}
+      </div>
+      <div class="form-text">追加した場所には掲示作業、外した場所には撤去作業が自動で作成されます。</div>
+      <button class="btn btn-sm btn-primary mt-2">割当を保存</button>
+    </form>
+  </div>
+  {% endif %}
+  <div class="table-responsive">
+  <table class="table align-middle mb-0">
+    <thead class="table-light"><tr><th>掲示場所</th><th>状態</th><th>掲示中の版</th><th>掲示日</th><th>写真</th></tr></thead>
+    <tbody>
+    {% for o in st.onsite %}
+    <tr>
+      <td><a href="{{ url('/locations/' ~ o.location.id) }}">{{ o.location.name }}</a>{% if o.note %}<div class="small text-muted">{{ o.note }}</div>{% endif %}</td>
+      <td>{{ state_badge(o.state) }}</td>
+      <td>{{ o.posting.version.label if o.posting else '—' }}</td>
+      <td class="small">{{ o.posting.posted_on|d if o.posting else '' }}</td>
+      <td>{% if o.posting %}{{ photo_strip(o.posting.photos()) }}{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="text-muted">掲示場所が割り当てられていません。</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card mb-3" id="web">
+  <div class="card-header fw-bold">Web掲載 {% if not item.requires_web %}<span class="badge text-bg-light border">不要</span>{% endif %}</div>
+  <div class="table-responsive">
+  <table class="table align-middle mb-0 table-wide">
+    <thead class="table-light"><tr><th>掲載先</th><th>状態</th><th>掲載中の版</th><th>URL点検</th><th class="no-print"></th></tr></thead>
+    <tbody>
+    {% for w in st.web %}
+    <tr>
+      <td class="url-cell"><div>{{ w.target.label }}</div><a class="small" href="{{ w.target.url|safe_url }}" target="_blank" rel="noopener">{{ w.target.url }}</a></td>
+      <td>{{ state_badge(w.state) }}</td>
+      <td>{{ w.posting.version.label if w.posting else '—' }}<div class="small text-muted">{{ w.posting.published_on|d if w.posting else '' }}</div></td>
+      <td>{{ check_badge(w.target.last_check_result) }}<div class="small text-muted">{{ w.target.last_check_at|dtm }}</div></td>
+      <td class="no-print text-nowrap">
+        {% if user.has_role('editor') %}
+        {% if cur and w.state != 'ok' %}
+        <form method="post" action="{{ url('/web-targets/' ~ w.target.id ~ '/publish') }}" class="d-inline">{{ csrf_field() }}<input type="hidden" name="back" value="/items/{{ item.id }}#web"><button class="btn btn-sm btn-success">{{ cur.label }}を掲載済にする</button></form>
+        {% endif %}
+        <form method="post" action="{{ url('/web-targets/' ~ w.target.id ~ '/check') }}" class="d-inline">{{ csrf_field() }}<input type="hidden" name="back" value="/items/{{ item.id }}#web"><button class="btn btn-sm btn-outline-secondary">点検</button></form>
+        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#wt{{ w.target.id }}">編集</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% if user.has_role('editor') %}
+    <tr class="collapse" id="wt{{ w.target.id }}"><td colspan="5" class="bg-light">
+      <form method="post" action="{{ url('/web-targets/' ~ w.target.id ~ '/edit') }}" class="row g-2">
+        {{ csrf_field() }}
+        <div class="col-md-5"><input class="form-control form-control-sm" name="url" value="{{ w.target.url }}"></div>
+        <div class="col-md-3"><input class="form-control form-control-sm" name="label" value="{{ w.target.label }}" placeholder="掲載ページ名"></div>
+        <div class="col-md-2"><input class="form-control form-control-sm" name="check_keyword" value="{{ w.target.check_keyword }}" placeholder="点検キーワード"></div>
+        <div class="col-md-2 d-flex gap-1"><button class="btn btn-sm btn-primary">保存</button><button class="btn btn-sm btn-outline-danger" name="delete" value="1" data-confirm="この掲載先を無効にしますか？">無効化</button></div>
+        {% if w.target.last_check_detail %}<div class="col-12 small text-muted">最終点検: {{ w.target.last_check_detail }}</div>{% endif %}
+      </form>
+    </td></tr>
+    {% endif %}
+    {% else %}<tr><td colspan="5" class="text-muted">掲載先URLが登録されていません。</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if user.has_role('editor') %}
+  <form method="post" action="{{ url('/items/' ~ item.id ~ '/web-targets') }}" class="card-body border-top row g-2 no-print">
+    {{ csrf_field() }}
+    <div class="col-md-6"><input class="form-control form-control-sm" name="url" placeholder="掲載先URL（例: https://www.example.jp/keiji/#{{ item.anchor }}）"></div>
+    <div class="col-md-3"><input class="form-control form-control-sm" name="label" placeholder="掲載ページ名"></div>
+    <div class="col-md-2"><input class="form-control form-control-sm" name="check_keyword" placeholder="点検キーワード（任意）"></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-outline-primary w-100">追加</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card mb-3">
+  <div class="card-header fw-bold">版の履歴</div>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead class="table-light"><tr><th>版</th><th>状態</th><th>見出し</th><th>適用期間</th><th>掲示期限</th><th>改定内容</th><th>承認</th></tr></thead>
+    <tbody>
+    {% for v in versions %}
+    <tr>
+      <td><a href="{{ url('/versions/' ~ v.id) }}">{{ v.label }}</a></td>
+      <td><span class="badge vstat vstat-{{ v.status }}">{{ v.status_label }}</span></td>
+      <td>{{ v.title }}</td>
+      <td class="small text-nowrap">{{ v.effective_from|d }}〜{{ v.effective_to|d }}</td>
+      <td class="small">{{ v.valid_until|d }}</td>
+      <td class="small">{{ v.change_summary }}</td>
+      <td class="small">{{ v.decided_by.display_name if v.decided_by else '' }}<br><span class="text-muted">{{ v.decided_at|dtm }}</span></td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="text-muted">版がありません。</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">院内掲示の履歴</div>
+      <div class="table-responsive history">
+      <table class="table table-sm mb-0 small">
+        <thead class="table-light"><tr><th>場所</th><th>版</th><th>掲示期間</th><th>登録者</th></tr></thead>
+        <tbody>{% for p in postings %}<tr><td>{{ p.location.name }}</td><td>{{ p.version.label }}</td><td class="text-nowrap">{{ p.posted_on|d }}〜{{ p.removed_on|d }}</td><td>{{ p.posted_by.display_name if p.posted_by else '' }}</td></tr>{% else %}<tr><td colspan="4" class="text-muted">記録なし</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">Web掲載の履歴</div>
+      <div class="table-responsive history">
+      <table class="table table-sm mb-0 small">
+        <thead class="table-light"><tr><th>掲載先</th><th>版</th><th>掲載期間</th><th>登録者</th></tr></thead>
+        <tbody>{% for p in web_postings %}<tr><td class="url-cell">{{ p.target.label or p.target.url }}</td><td>{{ p.version.label }}</td><td class="text-nowrap">{{ p.published_on|d }}〜{{ p.unpublished_on|d }}</td><td>{{ p.published_by.display_name if p.published_by else '' }}</td></tr>{% else %}<tr><td colspan="4" class="text-muted">記録なし</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">差し替え・撤去作業</div>
+      <ul class="list-group list-group-flush small">
+        {% for t in tasks %}
+        <li class="list-group-item d-flex justify-content-between">
+          <span><span class="badge kind kind-{{ t.kind }}">{{ t.kind_label }}</span> {% if t.location %}{{ t.location.name }}{% elif t.web_target %}{{ t.web_target.label or t.web_target.url }}{% endif %} {% if t.version %}→ {{ t.version.label }}{% endif %}</span>
+          <span>{% if t.status == 'open' %}<span class="badge lv lv-warning">未完了</span>{% elif t.status == 'done' %}<span class="text-success">完了 {{ t.done_at|dtm }}</span>{% else %}<span class="text-muted">取消</span>{% endif %}</span>
+        </li>
+        {% else %}<li class="list-group-item text-muted">ありません</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">変更の記録</div>
+      <ul class="list-group list-group-flush small history">
+        {% for l in logs %}<li class="list-group-item"><span class="text-muted">{{ l.ts|dtm }} {{ l.username }}</span><br>{{ l.summary }}</li>{% else %}<li class="list-group-item text-muted">記録なし</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% if user.has_role('approver') %}
+<div class="text-end no-print mb-3">
+  <form method="post" action="{{ url('/items/' ~ item.id ~ '/retire') }}" data-confirm="{{ '廃止すると、掲示中の場所に撤去作業が作成されます。よろしいですか？' if item.active else '有効に戻しますか？' }}">
+    {{ csrf_field() }}
+    <button class="btn btn-sm {{ 'btn-outline-danger' if item.active else 'btn-outline-success' }}">{{ '掲示事項を廃止する' if item.active else '有効に戻す' }}</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="modal fade" id="reviewModal" tabindex="-1">
+  <div class="modal-dialog"><form class="modal-content" method="post" action="{{ url('/items/' ~ item.id ~ '/reviewed') }}">
+    {{ csrf_field() }}
+    <div class="modal-header"><h5 class="modal-title">定期見直しの記録</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <p class="small">内容を確認し、改定の必要がない場合に記録します。次回見直し日が {{ item.review_months }} か月後に更新されます。内容を変える場合は「改定（新しい版を作成）」を使ってください。</p>
+      <label class="form-label">確認内容・メモ</label>
+      <textarea class="form-control" name="comment" rows="3" placeholder="例：令和8年度改定の通知と照合し変更なしを確認"></textarea>
+    </div>
+    <div class="modal-footer"><button class="btn btn-success">見直し完了を記録</button></div>
+  </form></div>
+</div>
+{% endblock %}

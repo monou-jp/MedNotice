@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field, version_badge with context %}
+{% block title %}{{ item.code }} {{ v.label }}{% endblock %}
+{% block content %}
+<nav class="small mb-2 no-print"><a href="{{ url('/items') }}">掲示事項台帳</a> / <a href="{{ url('/items/' ~ item.id) }}">{{ item.code }} {{ item.name }}</a> / {{ v.label }}</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">{{ item.name }} — {{ v.label }}</h1>
+    {{ version_badge(v) }}
+  </div>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    <a class="btn btn-outline-primary" target="_blank" href="{{ url('/versions/' ~ v.id ~ '/pdf') }}">掲示PDF（{{ layouts[v.pdf_layout][0] if v.pdf_layout in layouts else 'A4 縦' }}）</a>
+    {% if v.status in ('draft','rejected') and user.has_role('editor') %}
+      <a class="btn btn-outline-secondary" href="{{ url('/versions/' ~ v.id ~ '/edit') }}">編集</a>
+      <form method="post" action="{{ url('/versions/' ~ v.id ~ '/submit') }}">{{ csrf_field() }}<button class="btn btn-primary">承認申請</button></form>
+    {% endif %}
+    {% if v.status in ('draft','pending','rejected','approved') and user.has_role('editor') %}
+      <form method="post" action="{{ url('/versions/' ~ v.id ~ '/withdraw') }}" data-confirm="この版を取下げますか？">{{ csrf_field() }}<button class="btn btn-outline-danger">取下げ</button></form>
+    {% endif %}
+  </div>
+</div>
+
+{% if v.status == 'pending' and user.has_role('approver') %}
+<div class="card border-primary mb-3 no-print">
+  <div class="card-header bg-primary text-white fw-bold">承認</div>
+  <div class="card-body">
+    <form method="post" class="row g-2 align-items-end" id="decideForm">
+      {{ csrf_field() }}
+      <div class="col-md-3"><label class="form-label">適用（掲示）開始日</label><input class="form-control" type="date" name="effective_from" value="{{ (v.effective_from or today).isoformat() }}"></div>
+      <div class="col-md-6"><label class="form-label">コメント（差戻し時は必須）</label><input class="form-control" name="comment"></div>
+      <div class="col-md-3 d-flex gap-2">
+        <button class="btn btn-success flex-fill" formaction="{{ url('/versions/' ~ v.id ~ '/approve') }}">承認</button>
+        <button class="btn btn-outline-danger flex-fill" formaction="{{ url('/versions/' ~ v.id ~ '/reject') }}">差戻し</button>
+      </div>
+    </form>
+    <div class="form-text">承認すると、割り当て済みの掲示場所 {{ item.location_links|list|length }} か所と掲載先URLに対して差し替え作業が作成されます。適用日が未来の場合は、その日に現行版へ切り替わります。</div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="poster-preview">
+          <div class="pp-title">{{ v.title }}</div>
+          <div class="mn-body">{{ body_html|safe }}</div>
+          {% for f in v.files() %}{% if f.is_image %}<img class="img-fluid mt-2" src="{{ url('/files/' ~ f.id) }}" alt="{{ f.original_name }}">{% endif %}{% endfor %}
+        </div>
+      </div>
+    </div>
+    {% if diff %}
+    <div class="card mb-3">
+      <div class="card-header fw-bold">{{ prev.label }}からの変更点</div>
+      <div class="card-body p-0"><pre class="diff mb-0">{% for l in diff %}<span class="{{ 'add' if l.startswith('+') else ('del' if l.startswith('-') else '') }}">{{ l }}</span>
+{% endfor %}</pre></div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-body small">
+        <dl class="row mb-0 kv">
+          <dt class="col-5">適用期間</dt><dd class="col-7">{{ v.effective_from|d or '未定' }}〜{{ v.effective_to|d }}</dd>
+          <dt class="col-5">掲示期限</dt><dd class="col-7">{{ v.valid_until|d or 'なし' }}</dd>
+          <dt class="col-5">改定内容</dt><dd class="col-7 pre">{{ v.change_summary or '—' }}</dd>
+          <dt class="col-5">作成</dt><dd class="col-7">{{ v.created_by.display_name if v.created_by else '' }} {{ v.created_at|dtm }}</dd>
+          <dt class="col-5">申請</dt><dd class="col-7">{{ v.submitted_by.display_name if v.submitted_by else '' }} {{ v.submitted_at|dtm }}</dd>
+          <dt class="col-5">承認・差戻し</dt><dd class="col-7">{{ v.decided_by.display_name if v.decided_by else '' }} {{ v.decided_at|dtm }}{% if v.decision_comment %}<div class="pre">{{ v.decision_comment }}</div>{% endif %}</dd>
+          <dt class="col-5">版マーカー</dt><dd class="col-7"><code>{{ v.marker }}</code></dd>
+        </dl>
+      </div>
+    </div>
+    {% if v.status == 'current' and user.has_role('editor') %}
+    <form method="post" action="{{ url('/versions/' ~ v.id ~ '/valid-until') }}" class="card card-body mb-3 no-print">
+      {{ csrf_field() }}
+      <label class="form-label small fw-bold">掲示期限の延長（内容に変更がない場合）</label>
+      <div class="input-group input-group-sm"><input class="form-control" type="date" name="valid_until" value="{{ v.valid_until.isoformat() if v.valid_until else '' }}"><button class="btn btn-outline-primary">更新</button></div>
+      <div class="form-text">内容を確認した記録として操作ログに残ります。内容を変える場合は新しい版を作成してください。</div>
+    </form>
+    {% endif %}
+    <div class="card mb-3">
+      <div class="card-header fw-bold small">添付</div>
+      <ul class="list-group list-group-flush small">
+        {% for f in v.files() %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span><a href="{{ url('/files/' ~ f.id) }}" target="_blank">{{ f.original_name }}</a> <span class="text-muted">{{ f.size|size }}</span></span>
+          {% if v.status in ('draft','rejected') and user.has_role('editor') %}
+          <form method="post" action="{{ url('/files/' ~ f.id ~ '/delete') }}">{{ csrf_field() }}<input type="hidden" name="back" value="/versions/{{ v.id }}"><button class="btn btn-sm btn-link text-danger p-0">削除</button></form>
+          {% endif %}
+        </li>
+        {% else %}<li class="list-group-item text-muted">なし</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header fw-bold small">この版の掲示・掲載記録</div>
+      <ul class="list-group list-group-flush small">
+        {% for p in postings %}<li class="list-group-item">院内：{{ p.location.name }}　{{ p.posted_on|d }}〜{{ p.removed_on|d }}</li>{% endfor %}
+        {% for p in web_postings %}<li class="list-group-item">Web：{{ p.target.label or p.target.url }}　{{ p.published_on|d }}〜{{ p.unpublished_on|d }}</li>{% endfor %}
+        {% if not postings|list and not web_postings|list %}<li class="list-group-item text-muted">記録なし</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

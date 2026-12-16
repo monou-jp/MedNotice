@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import level_badge, summary_chip, version_badge with context %}
+{% block title %}掲示事項台帳{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <h1 class="h3 mb-0">掲示事項台帳 <small class="text-muted fs-6">{{ statuses|length }}件</small></h1>
+  {% if user.has_role('editor') %}<a class="btn btn-primary no-print" href="{{ url('/items/new') }}">＋ 掲示事項を登録</a>{% endif %}
+</div>
+<form class="filter-bar row g-2 mb-3 no-print" method="get">
+  <div class="col-12 col-md-3"><input class="form-control form-control-sm" name="q" value="{{ f.q }}" placeholder="名称・本文で検索"></div>
+  <div class="col-6 col-md-2"><select class="form-select form-select-sm" name="cat"><option value="">区分すべて</option>{% for c in ITEM_CATEGORIES %}<option {% if f.cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><select class="form-select form-select-sm" name="dep"><option value="">担当部署すべて</option>{% for d in depts %}<option value="{{ d.id }}" {% if f.dep == d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><select class="form-select form-select-sm" name="lv"><option value="">状態すべて</option>{% for k in ['danger','warning','info','ok'] %}<option value="{{ k }}" {% if f.lv == k %}selected{% endif %}>{{ LEVEL_LABEL[k] }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><select class="form-select form-select-sm" name="alert"><option value="">警告の種類</option>{% for c, l in groups %}<option value="{{ c }}" {% if f.alert == c %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-12 col-md-1 d-flex gap-1"><button class="btn btn-sm btn-secondary w-100">絞込</button></div>
+  <div class="col-12"><div class="form-check form-check-inline small"><input class="form-check-input" type="checkbox" name="inactive" value="1" id="ina" {% if f.inactive %}checked{% endif %} data-autosubmit><label class="form-check-label" for="ina">廃止した事項も表示</label></div></div>
+</form>
+
+<div class="table-responsive card">
+<table class="table table-hover align-middle mb-0 items-table">
+  <thead class="table-light"><tr>
+    <th>状態</th><th class="text-nowrap">コード</th><th>掲示事項</th><th class="d-none d-md-table-cell">区分・担当</th><th>現行版</th>
+    <th class="text-center">院内</th><th class="text-center">Web</th><th class="d-none d-lg-table-cell">次回見直し</th>
+  </tr></thead>
+  <tbody>
+  {% for s in statuses %}
+  <tr class="{% if not s.item.active %}text-muted{% endif %}">
+    <td>{% if s.item.active %}{{ level_badge(s.level) }}{% else %}<span class="badge text-bg-secondary">廃止</span>{% endif %}</td>
+    <td class="text-nowrap code-cell"><code>{{ s.item.code }}</code></td>
+    <td class="name-cell">
+      <a class="fw-semibold" href="{{ url('/items/' ~ s.item.id) }}">{{ s.item.name }}</a>
+      {% if s.item.volatile %}<span class="badge text-bg-light border">変わりやすい</span>{% endif %}
+      {% if s.alerts %}<div class="small alert-lines">{% for lv, code, msg in s.alerts[:3] %}<div class="text-{{ LEVEL_CLASS[lv] }}">・{{ msg }}</div>{% endfor %}{% if s.alerts|length > 3 %}<div class="text-muted">ほか{{ s.alerts|length - 3 }}件</div>{% endif %}</div>{% endif %}
+    </td>
+    <td class="d-none d-md-table-cell small">{{ s.item.category }}<br><span class="text-muted">{{ s.item.department.name if s.item.department else '' }}</span></td>
+    <td class="text-nowrap small cur-cell">{% if s.current %}{{ s.current.label }} <br><span class="text-muted">{{ s.current.effective_from|d }}〜</span>{% else %}<span class="text-danger">なし</span>{% endif %}{% if s.pending %}<br>{{ version_badge(s.pending) }}{% endif %}</td>
+    <td class="text-center" data-label="院内">{{ summary_chip(s.onsite_summary) }}</td>
+    <td class="text-center" data-label="Web">{{ summary_chip(s.web_summary) }}</td>
+    <td class="d-none d-lg-table-cell small text-nowrap">{{ s.item.next_review_date|d }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="text-center text-muted py-4">該当する掲示事項はありません。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small text-muted mt-2">院内／Web列の「2/3」は、割り当てられた掲示場所・掲載先のうち現行版が掲示・掲載されている数です。</p>
+{% endblock %}

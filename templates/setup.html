@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}初期設定{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width:760px">
+  <h1 class="h3 mb-1">初期設定</h1>
+  <p class="text-muted">はじめに病院名と管理者アカウントを登録します。部署・掲示場所は後から管理画面やCSVで追加・変更できます。</p>
+  <form method="post" action="{{ url('/setup') }}" class="card card-body">
+    <h2 class="h6 section-title">病院の情報</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><label class="form-label">病院名 <span class="req">*</span></label><input class="form-control" name="hospital_name" required></div>
+      <div class="col-md-6"><label class="form-label">ホームページのURL</label><input class="form-control" name="web_base_url" placeholder="https://"></div>
+    </div>
+    <h2 class="h6 section-title">管理者アカウント</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><label class="form-label">ログインID <span class="req">*</span></label><input class="form-control" name="username" required autocomplete="off"></div>
+      <div class="col-md-6"><label class="form-label">氏名 <span class="req">*</span></label><input class="form-control" name="display_name" required></div>
+      <div class="col-md-6"><label class="form-label">パスワード <span class="req">*</span></label><input class="form-control" type="password" name="password" required autocomplete="new-password"><div class="form-text">10文字以上、英字・数字・記号のうち2種類以上</div></div>
+      <div class="col-md-6"><label class="form-label">パスワード（確認）</label><input class="form-control" type="password" name="password2" required autocomplete="new-password"></div>
+    </div>
+    <h2 class="h6 section-title">部署と掲示場所</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-5"><label class="form-label">部署（1行に1つ）</label><textarea class="form-control" rows="7" name="departments">{{ default_depts }}</textarea></div>
+      <div class="col-md-7"><label class="form-label">掲示場所（コード,名称,エリア を1行に1つ）</label><textarea class="form-control font-monospace" rows="7" name="locations">{{ default_locs }}</textarea></div>
+    </div>
+    <h2 class="h6 section-title">オプション</h2>
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="checkbox" name="load_samples" value="1" id="ls" checked>
+      <label class="form-check-label" for="ls">根拠マスタのサンプル（施設基準・法令・院内規程の掲示項目の入力例）を投入する</label>
+      <div class="form-text">サンプルは「サンプル」と表示されます。告示・通知の最新の内容で必ず確認・修正してください。</div>
+    </div>
+    <div class="form-check mb-4">
+      <input class="form-check-input" type="checkbox" name="url_check_enabled" value="1" id="uc">
+      <label class="form-check-label" for="uc">掲載先URLの点検を有効にする（このサーバからホームページにアクセスできる場合のみ）</label>
+    </div>
+    <button class="btn btn-primary btn-lg">設定して開始する</button>
+  </form>
+</div>
+{% endblock %}

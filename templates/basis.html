@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}根拠マスタ{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0">根拠マスタ</h1>
+    <div class="small text-muted">施設基準・診療報酬・法令・通知・院内規程で求められる掲示義務。改定時は「改定版を登録」で適用期間を区切り、履歴を残します。</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url('/basis' ~ ('' if show_all else '?all=1')) }}">{{ '有効なもののみ表示' if show_all else '期間外の旧版も表示' }}</a>
+    {% if user.has_role('editor') %}<a class="btn btn-primary" href="{{ url('/basis/new') }}">＋ 根拠を登録</a>{% endif %}
+  </div>
+</div>
+{% if rows|selectattr('is_sample')|list %}
+<div class="alert alert-warning small">「サンプル」表示の根拠は入力例です。告示・通知・厚生局資料の最新内容で確認し、確認後は編集画面で「サンプル」のチェックを外してください。</div>
+{% endif %}
+<div class="table-responsive card">
+<table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>系列コード</th><th>区分</th><th>名称・根拠</th><th class="text-center">院内</th><th class="text-center">Web</th><th>適用期間</th><th class="text-center">紐づく事項</th></tr></thead>
+  <tbody>
+  {% for b in rows %}
+  <tr class="{% if not b.is_valid_on(today) %}text-muted{% endif %}">
+    <td><code>{{ b.lineage_code }}</code></td>
+    <td class="small">{{ b.category }}</td>
+    <td><a href="{{ url('/basis/' ~ b.id) }}">{{ b.title }}</a> {% if b.is_sample %}<span class="badge text-bg-warning">サンプル</span>{% endif %}{% if b.source_system %}<span class="badge text-bg-light border">{{ b.source_system }}</span>{% endif %}
+      <div class="small text-muted">{{ b.reference }}</div></td>
+    <td class="text-center">{{ '要' if b.requires_onsite else '−' }}</td>
+    <td class="text-center">{{ '要' if b.requires_web else '−' }}</td>
+    <td class="small text-nowrap">{{ b.valid_from|d or '（指定なし）' }}〜{{ b.valid_to|d }}{% if b.valid_from and b.valid_from > today %}<br><span class="badge text-bg-info">適用前</span>{% endif %}</td>
+    <td class="text-center">{{ counts.get(b.id, 0) }}</td>
+  </tr>
+  {% else %}<tr><td colspan="7" class="text-muted">根拠が登録されていません。</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

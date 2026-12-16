@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}点検 {{ loc.name }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url('/locations') }}">掲示場所</a> / <a href="{{ url('/locations/' ~ loc.id) }}">{{ loc.name }}</a></nav>
+<h1 class="h4">掲示状況の点検：{{ loc.name }}</h1>
+<p class="small text-muted">現地で掲示物を見ながら、事項ごとに結果を選んでください。スマートフォンから写真も撮影できます。</p>
+<form method="post" enctype="multipart/form-data">
+  {{ csrf_field() }}
+  <div class="card card-body mb-3">
+    <div class="row g-2">
+      <div class="col-md-3"><label class="form-label">点検日</label><input class="form-control" type="date" name="inspected_on" value="{{ today.isoformat() }}"></div>
+      <div class="col-md-9"><label class="form-label">点検写真（掲示板全体など）</label><input class="form-control" type="file" name="photos" accept="image/*" capture="environment" multiple></div>
+    </div>
+  </div>
+  {% for r in rows %}
+  <div class="card mb-2 insp-row">
+    <div class="card-body py-2">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <div>
+          <div class="fw-semibold">{{ r.item.code }} {{ r.item.name }}</div>
+          <div class="small text-muted">あるべき版：{{ r.cur.label if r.cur else '現行版なし' }}{% if r.cur %}「{{ r.cur.title }}」{% endif %}　／　記録上：{{ r.posting.version.label if r.posting else '未掲示' }}</div>
+        </div>
+      </div>
+      <div class="btn-group btn-group-sm flex-wrap mt-2" role="group">
+        {% for k, l in INSPECTION_RESULTS.items() if k != 'extra' %}
+        <input type="radio" class="btn-check" name="r_{{ r.item.id }}" id="r{{ r.item.id }}{{ k }}" value="{{ k }}" {% if (k == 'ok' and r.state == 'ok') or (k == 'missing' and r.state == 'missing') or (k == 'old' and r.state == 'old') %}checked{% endif %}>
+        <label class="btn btn-outline-{{ 'success' if k == 'ok' else 'danger' }}" for="r{{ r.item.id }}{{ k }}">{{ l }}</label>
+        {% endfor %}
+      </div>
+      <input class="form-control form-control-sm mt-2" name="n_{{ r.item.id }}" placeholder="メモ（任意）">
+    </div>
+  </div>
+  {% else %}
+  <div class="card card-body text-muted mb-2">この場所に割り当てられた掲示事項はありません。</div>
+  {% endfor %}
+  <div class="card card-body mb-3">
+    <label class="form-label">不要な掲示・期限切れの掲示物があれば記入</label>
+    <input class="form-control mb-2" name="extra_note" placeholder="例：昨年度のインフルエンザ予防接種のお知らせが残っていた" value="{% for p in extra %}{{ p.item.name }}（割当なし）{% if not loop.last %}、{% endif %}{% endfor %}">
+    <label class="form-label">全体所見</label>
+    <textarea class="form-control" name="note" rows="2"></textarea>
+  </div>
+  <button class="btn btn-primary btn-lg">点検結果を記録</button>
+</form>
+{% endblock %}

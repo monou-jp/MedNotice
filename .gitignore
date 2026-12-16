@@ -1,0 +1,47 @@
+# ---- Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- 閉域網への持ち込み用に pip download したパッケージ
+wheels/
+
+# ---- 実行時データ（DB・添付・バックアップ・書き出し）は絶対にコミットしない
+/data/
+/data-demo/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.db
+*.log
+mednotice-backup-*.zip
+mednotice-web-*.zip
+
+# ---- 各環境の設定（SMTP・APIトークン等を書く可能性がある）
+.env
+*.local
+
+# ---- 掲示PDF用フォント（各自で配置。再配布条件はフォントごとに確認）
+fonts/*.ttf
+fonts/*.ttc
+fonts/*.otf
+
+# ---- エディタ・OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- CGI 用に pip install -t lib したライブラリ
+/lib/

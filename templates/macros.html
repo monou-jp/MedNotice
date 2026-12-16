@@ -1,0 +1,27 @@
+{% macro csrf_field() %}<input type="hidden" name="_csrf" value="{{ csrf }}">{% endmacro %}
+
+{% macro level_badge(level) %}<span class="badge lv lv-{{ level }}">{{ LEVEL_LABEL.get(level, level) }}</span>{% endmacro %}
+
+{% macro state_badge(state) %}
+{%- if state == 'ok' %}<span class="badge lv lv-ok">現行版</span>
+{%- elif state == 'old' %}<span class="badge lv lv-danger">旧版</span>
+{%- elif state == 'missing' %}<span class="badge lv lv-danger">未掲示</span>
+{%- else %}<span class="badge lv lv-na">対象外</span>{% endif -%}
+{% endmacro %}
+
+{% macro summary_chip(pair) %}<span class="chip chip-{{ pair[0] }}">{{ pair[1] }}</span>{% endmacro %}
+
+{% macro version_badge(v) %}
+{%- if v %}<span class="badge vstat vstat-{{ v.status }}">{{ v.label }}・{{ v.status_label }}</span>{% endif -%}
+{% endmacro %}
+
+{% macro check_badge(r) %}
+{%- set m = {'ok':('lv-ok','現行版を確認'),'keyword':('lv-info','見出しのみ確認'),'old':('lv-danger','旧版を検出'),'missing':('lv-danger','掲載なし'),'error':('lv-warning','取得エラー')} -%}
+{%- if r in m %}<span class="badge lv {{ m[r][0] }}">{{ m[r][1] }}</span>{% else %}<span class="text-muted small">未点検</span>{% endif -%}
+{% endmacro %}
+
+{% macro photo_strip(photos) %}
+{% for f in photos %}<a href="{{ url('/files/' ~ f.id) }}" target="_blank" class="photo-thumb"><img src="{{ url('/files/' ~ f.id) }}" alt="{{ f.original_name }}" loading="lazy"></a>{% endfor %}
+{% endmacro %}
+
+{% macro yesno(v) %}{% if v %}<span class="need">要</span>{% else %}<span class="text-muted">不要</span>{% endif %}{% endmacro %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}{{ item.code }} 版の{{ '編集' if v else '作成' }}{% endblock %}
+{% block content %}
+{% set src = v or base %}
+<nav class="small mb-2"><a href="{{ url('/items') }}">掲示事項台帳</a> / <a href="{{ url('/items/' ~ item.id) }}">{{ item.code }} {{ item.name }}</a></nav>
+<h1 class="h4">{% if v %}{{ v.label }}の編集{% else %}新しい版の作成{% if base %}<small class="text-muted fs-6">（{{ base.label }}をもとに作成）</small>{% endif %}{% endif %}</h1>
+{% if v and v.status == 'rejected' %}<div class="alert alert-warning">差戻し理由：{{ v.decision_comment }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="row g-3">
+  {{ csrf_field() }}
+  {% if base %}<input type="hidden" name="base_id" value="{{ base.id }}">{% endif %}
+  <div class="col-lg-6">
+    <div class="card card-body">
+      <label class="form-label">掲示見出し <span class="req">*</span></label>
+      <input class="form-control mb-3" name="title" id="vTitle" value="{{ src.title if src else item.name }}" required>
+      <label class="form-label d-flex justify-content-between">本文 <a class="small" data-bs-toggle="collapse" href="#syntax">書き方</a></label>
+      <div class="collapse small mb-2" id="syntax">
+        <pre class="syntax-help mb-0"># 大見出し
+## 小見出し
+- 箇条書き（「・」で始めても可）
+| 曜日 | 午前 | 午後 |
+|---|---|---|
+| 月 | 山田 | 佐藤 |
+!! 注意書き（枠で強調）
+**太字**
+（空行で段落を区切る）</pre>
+      </div>
+      <textarea class="form-control font-body mb-3" name="body" id="vBody" rows="16">{{ src.body if src else '' }}</textarea>
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label">適用（掲示）開始予定日</label><input class="form-control" type="date" name="effective_from" value="{{ v.effective_from.isoformat() if v and v.effective_from else '' }}"><div class="form-text">空欄なら承認日。承認時に変更もできます</div></div>
+        <div class="col-md-6"><label class="form-label">掲示期限 {% if item.volatile %}<span class="badge text-bg-warning">推奨</span>{% endif %}</label><input class="form-control" type="date" name="valid_until" value="{{ v.valid_until.isoformat() if v and v.valid_until else '' }}"><div class="form-text">料金・担当医表など、期限が来たら見直す情報</div></div>
+        <div class="col-md-6"><label class="form-label">掲示PDFの用紙</label><select class="form-select" name="pdf_layout">{% for k, l in layouts.items() %}<option value="{{ k }}" {% if src and src.pdf_layout == k %}selected{% endif %}>{{ l[0] }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label">改定内容・理由</label><textarea class="form-control" name="change_summary" rows="2" placeholder="例：令和8年度診療報酬改定に伴い届出区分を変更">{{ v.change_summary if v else '' }}</textarea></div>
+        <div class="col-12">
+          <label class="form-label">PDF・画像を添付</label>
+          <input class="form-control" type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.webp">
+          <div class="form-text">画像は掲示PDF・Web書き出しに本文の後ろで表示されます。PDFは別添資料としてリンクされます。</div>
+          {% if base and base.files()|list %}<div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="copy_files" value="1" id="cf" checked><label class="form-check-label" for="cf">{{ base.label }}の添付（{{ base.files()|list|length }}件）を引き継ぐ</label></div>{% endif %}
+          {% if v %}
+          <ul class="list-unstyled small mt-2">{% for f in v.files() %}<li><a href="{{ url('/files/' ~ f.id) }}" target="_blank">{{ f.original_name }}</a> <span class="text-muted">{{ f.size|size }}</span></li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header small">プレビュー（掲示物のイメージ）</div>
+      <div class="card-body"><div class="poster-preview"><div class="pp-title" id="pvTitle"></div><div class="mn-body" id="pvBody"></div></div></div>
+    </div>
+  </div>
+  <div class="col-12 d-flex flex-wrap gap-2">
+    <button class="btn btn-outline-primary" name="action" value="save">下書き保存</button>
+    <button class="btn btn-primary" name="action" value="submit">保存して承認申請</button>
+    <a class="btn btn-outline-secondary" href="{{ url('/versions/' ~ v.id) if v else url('/items/' ~ item.id) }}">キャンセル</a>
+  </div>
+</form>
+{% endblock %}

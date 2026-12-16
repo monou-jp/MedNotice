@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 脆弱性の報告 / Security vulnerability
+    url: https://github.com/monou-jp/MedNotice/security/advisories/new
+    about: 脆弱性は公開の Issue に書かず、こちらから非公開で報告してください。
+  - name: 商用ライセンスのお問い合わせ / Commercial license
+    url: https://monou.jp/
+    about: AGPL のソースコード公開義務を負わない商用ライセンスについて。

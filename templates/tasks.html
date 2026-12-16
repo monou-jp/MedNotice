@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}差し替え作業{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <h1 class="h3 mb-0">差し替え作業 <small class="text-muted fs-6">{{ tasks|length }}件</small></h1>
+</div>
+<form class="row g-2 mb-3 no-print" method="get">
+  <div class="col-6 col-md-3"><select class="form-select form-select-sm" name="status" data-autosubmit>{% for k, l in [('open','未完了'),('done','完了'),('cancelled','取消'),('all','すべて')] %}<option value="{{ k }}" {% if f.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><select class="form-select form-select-sm" name="kind" data-autosubmit><option value="">種類すべて</option>{% for k, l in [('onsite','院内掲示'),('web','Web掲載'),('remove','撤去')] %}<option value="{{ k }}" {% if f.kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-12 col-md-4"><select class="form-select form-select-sm" name="loc" data-autosubmit><option value="">掲示場所すべて</option>{% for l in locations %}<option value="{{ l.id }}" {% if f.loc == l.id|string %}selected{% endif %}>{{ l.name }}</option>{% endfor %}</select></div>
+</form>
+{% if f.status == 'open' and f.loc %}
+<div class="mb-3 no-print"><a class="btn btn-sm btn-outline-primary" target="_blank" href="{{ url('/locations/' ~ f.loc ~ '/pdf?only=bad') }}">この場所の差し替え対象をまとめて印刷（PDF）</a></div>
+{% endif %}
+<div class="task-list">
+{% for t in tasks %}
+<div class="card mb-2 task-card {% if t.status == 'open' and t.due_date and t.due_date < today %}overdue{% endif %}">
+  <div class="card-body py-2">
+    <div class="d-flex flex-wrap justify-content-between gap-2">
+      <div>
+        <span class="badge kind kind-{{ t.kind }}">{{ t.kind_label }}</span>
+        <a class="fw-semibold" href="{{ url('/items/' ~ t.item.id) }}">{{ t.item.code }} {{ t.item.name }}</a>
+        {% if t.version %}<a class="badge text-bg-light border" href="{{ url('/versions/' ~ t.version.id) }}">{{ t.version.label }}に差し替え</a>{% endif %}
+        <div class="small mt-1">
+          {% if t.location %}📍 <a href="{{ url('/locations/' ~ t.location.id) }}">{{ t.location.name }}</a>{% endif %}
+          {% if t.web_target %}🌐 <a href="{{ t.web_target.url|safe_url }}" target="_blank" rel="noopener">{{ t.web_target.label or t.web_target.url }}</a>{% endif %}
+          <span class="text-muted ms-2">期日 {{ t.due_date|d or '—' }}</span>
+          {% if t.status == 'open' and t.due_date and t.due_date < today %}<span class="badge lv lv-danger">期日超過</span>{% endif %}
+          {% if t.note %}<span class="text-muted ms-2">{{ t.note }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="text-end small">
+        {% if t.status == 'done' %}<span class="text-success">完了</span> {{ t.done_by.display_name if t.done_by else '' }}<br>{{ t.done_at|dtm }}
+        {% elif t.status == 'cancelled' %}<span class="text-muted">取消</span>
+        {% else %}
+          {% if t.version %}<a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url('/versions/' ~ t.version.id ~ '/pdf') }}">掲示PDF</a>{% endif %}
+          {% if user.has_role('poster') and (t.kind != 'web' or user.has_role('editor')) %}
+          <button class="btn btn-sm btn-success" data-bs-toggle="collapse" data-bs-target="#done{{ t.id }}">完了登録</button>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% if t.status == 'open' %}
+    <div class="collapse" id="done{{ t.id }}">
+      <form method="post" action="{{ url('/tasks/' ~ t.id ~ '/done') }}" enctype="multipart/form-data" class="row g-2 mt-2 pt-2 border-top">
+        {{ csrf_field() }}
+        <input type="hidden" name="back" value="/tasks?status={{ f.status }}&kind={{ f.kind }}&loc={{ f.loc }}">
+        <div class="col-md-3"><label class="form-label small">{{ '掲載日' if t.kind == 'web' else ('撤去日' if t.kind == 'remove' else '掲示日') }}</label><input class="form-control form-control-sm" type="date" name="done_on" value="{{ today.isoformat() }}"></div>
+        {% if t.kind != 'web' %}<div class="col-md-4"><label class="form-label small">写真{% if require_photo and t.kind == 'onsite' %} <span class="req">*</span>{% endif %}</label><input class="form-control form-control-sm" type="file" name="photos" accept="image/*" capture="environment" multiple></div>{% endif %}
+        <div class="col-md"><label class="form-label small">メモ</label><input class="form-control form-control-sm" name="note"></div>
+        <div class="col-md-auto d-flex align-items-end gap-1"><button class="btn btn-sm btn-success">完了</button></div>
+      </form>
+      {% if user.has_role('editor') %}
+      <form method="post" action="{{ url('/tasks/' ~ t.id ~ '/cancel') }}" class="mt-1 text-end" data-confirm="この作業を取消しますか？">{{ csrf_field() }}<input type="hidden" name="back" value="/tasks"><input type="hidden" name="note" value="手動で取消"><button class="btn btn-sm btn-link text-muted p-0">この作業を取消す</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card card-body text-muted">該当する作業はありません。</div>
+{% endfor %}
+</div>
+{% endblock %}

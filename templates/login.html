@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}ログイン{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block content %}
+<div class="login-box">
+  <div class="text-center mb-4">
+    <div class="brand-mark lg">掲</div>
+    <h1 class="h4 mt-2 mb-0">MedNotice</h1>
+    <div class="text-muted small">院内掲示・Web掲載事項管理</div>
+    <div class="small mt-1">{{ hospital_name }}</div>
+  </div>
+  <form method="post" action="{{ url('/login') }}" class="card card-body shadow-sm">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label class="form-label">ログインID</label>
+    <input class="form-control mb-3" name="username" autocomplete="username" required autofocus>
+    <label class="form-label">パスワード</label>
+    <input class="form-control mb-3" type="password" name="password" autocomplete="current-password" required>
+    <button class="btn btn-primary w-100">ログイン</button>
+  </form>
+  {% if demo_users %}
+  <div class="card card-body mt-3 small demo-accounts">
+    <div class="fw-bold mb-1">デモ用アカウント（パスワード共通: <code>{{ demo_password }}</code>）</div>
+    <table class="table table-sm mb-0">
+      {% for un, name, role, dep in demo_users %}
+      <tr><td><code>{{ un }}</code></td><td>{{ ROLE_LABELS[role] }}</td><td class="text-muted">{{ name }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}{{ '掲示事項の編集' if item else '掲示事項の登録' }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url('/items') }}">掲示事項台帳</a>{% if item %} / <a href="{{ url('/items/' ~ item.id) }}">{{ item.code }}</a>{% endif %}</nav>
+<h1 class="h4">{{ '掲示事項の編集' if item else '掲示事項の登録' }}</h1>
+<form method="post" class="card card-body">
+  {{ csrf_field() }}
+  <div class="row g-3">
+    <div class="col-md-3"><label class="form-label">コード <span class="req">*</span></label><input class="form-control" name="code" value="{{ item.code if item else '' }}" required placeholder="K-013"></div>
+    <div class="col-md-9"><label class="form-label">名称 <span class="req">*</span></label><input class="form-control" name="name" value="{{ item.name if item else '' }}" required placeholder="例：入院時食事療養"></div>
+    <div class="col-md-4"><label class="form-label">区分</label><select class="form-select" name="category">{% for c in ITEM_CATEGORIES %}<option {% if item and item.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">担当部署</label><select class="form-select" name="department"><option value="">（未設定）</option>{% for d in depts %}<option value="{{ d.id }}" {% if item and item.department_id == d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">表示順</label><input class="form-control" type="number" name="sort_order" value="{{ item.sort_order if item else 0 }}"></div>
+    <div class="col-12"><label class="form-label">説明・運用メモ</label><textarea class="form-control" name="description" rows="2">{{ item.description if item else '' }}</textarea></div>
+    <div class="col-12">
+      <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="requires_onsite" value="1" id="ro" {% if not item or item.requires_onsite %}checked{% endif %}><label class="form-check-label" for="ro">院内掲示が必要</label></div>
+      <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="requires_web" value="1" id="rw" {% if item and item.requires_web %}checked{% endif %}><label class="form-check-label" for="rw">Web掲載が必要</label></div>
+      <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="volatile" value="1" id="vo" {% if item and item.volatile %}checked{% endif %}><label class="form-check-label" for="vo">変わりやすい情報（料金・診療時間・担当医表など。掲示期限を管理）</label></div>
+    </div>
+    <div class="col-md-4"><label class="form-label">定期見直し周期（月）</label><input class="form-control" type="number" min="1" name="review_months" value="{{ item.review_months if item else default_review }}"></div>
+    <div class="col-md-4"><label class="form-label">次回見直し日</label><input class="form-control" type="date" name="next_review_date" value="{{ item.next_review_date.isoformat() if item and item.next_review_date else '' }}"><div class="form-text">版の承認時に自動で更新されます</div></div>
+    <div class="col-md-4"><label class="form-label">Web書き出し時のアンカーID</label><input class="form-control" name="web_anchor" value="{{ item.web_anchor if item else '' }}" placeholder="未入力ならコードから自動"></div>
+    <div class="col-12">
+      <label class="form-label">根拠（根拠マスタから選択）</label>
+      <div class="basis-pick">
+        {% for b in bases %}
+        <div class="form-check {% if b.valid_to and b.valid_to < today %}text-muted{% endif %}">
+          <input class="form-check-input" type="checkbox" name="bases" value="{{ b.id }}" id="b{{ b.id }}" {% if b.id in linked %}checked{% endif %}>
+          <label class="form-check-label" for="b{{ b.id }}"><code>{{ b.lineage_code }}</code> [{{ b.category }}] {{ b.title }}
+            <span class="small text-muted">{{ b.valid_from|d or '' }}〜{{ b.valid_to|d or '' }}</span>
+            {% if b.is_sample %}<span class="badge text-bg-warning">サンプル</span>{% endif %}
+            {% if b.requires_web %}<span class="badge text-bg-light border">Web要</span>{% endif %}</label>
+        </div>
+        {% else %}<div class="text-muted small">根拠マスタが未登録です。<a href="{{ url('/basis/new') }}">根拠を登録</a></div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="mt-4 d-flex gap-2"><button class="btn btn-primary">保存</button><a class="btn btn-outline-secondary" href="{{ url('/items/' ~ item.id) if item else url('/items') }}">キャンセル</a></div>
+</form>
+{% endblock %}

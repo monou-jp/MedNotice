@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %}｜MedNotice</title>
+<link rel="stylesheet" href="{{ url('/static/vendor/bootstrap/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url('/static/app.css') }}">
+<link rel="icon" href="{{ url('/static/favicon.svg') }}" type="image/svg+xml">
+{% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% if demo %}
+<div class="demo-bar no-print">デモサイトです。データは架空で、定期的に初期状態へ戻ります。</div>
+{% endif %}
+{% if user %}
+<nav class="navbar navbar-expand-lg app-nav no-print">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="{{ url('/') }}"><span class="brand-mark">掲</span>MedNotice<small class="d-none d-md-inline ms-2">{{ hospital_name }}</small></a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="メニュー"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        {% macro nav(p, label) %}<li class="nav-item"><a class="nav-link {% if path == p or (p != '/' and path.startswith(p)) %}active{% endif %}" href="{{ url(p) }}">{{ label }}</a></li>{% endmacro %}
+        {{ nav('/', '状況') }}
+        {{ nav('/items', '掲示事項台帳') }}
+        {{ nav('/approvals', '改定・承認') }}
+        {{ nav('/tasks', '差し替え作業') }}
+        {{ nav('/locations', '掲示場所・点検') }}
+        {{ nav('/web', 'Web掲載') }}
+        {{ nav('/basis', '根拠マスタ') }}
+        {{ nav('/reports/audit', '監査用一覧') }}
+      </ul>
+      <ul class="navbar-nav">
+        {% if user.has_role('editor') %}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">管理</a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url('/admin/csv') }}">CSV取込・出力</a></li>
+            {% if user.has_role('admin') %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url('/admin/settings') }}">設定</a></li>
+            <li><a class="dropdown-item" href="{{ url('/admin/users') }}">ユーザー</a></li>
+            <li><a class="dropdown-item" href="{{ url('/admin/departments') }}">部署</a></li>
+            <li><a class="dropdown-item" href="{{ url('/admin/backup') }}">バックアップ・復元</a></li>
+            <li><a class="dropdown-item" href="{{ url('/admin/audit-log') }}">操作ログ</a></li>
+            {% endif %}
+          </ul>
+        </li>
+        {% endif %}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">{{ user.display_name }} <span class="badge text-bg-light">{{ user.role_label }}</span></a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ url('/account/password') }}">パスワード変更</a></li>
+            <li><form method="post" action="{{ url('/logout') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="dropdown-item">ログアウト</button></form></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+{% endif %}
+<main class="{% block container %}container-xl{% endblock %} py-3">
+  {% for level, msg in flashes %}
+  <div class="alert alert-{{ level }} alert-dismissible fade show no-print" role="alert">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="閉じる"></button></div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="app-footer no-print">MedNotice {{ APP_VERSION }} — 門王（monou.jp）オープンソース（AGPL-3.0-or-later）・<a href="{{ config.SOURCE_URL }}" target="_blank" rel="noopener">ソースコード</a></footer>
+<script src="{{ url('/static/vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url('/static/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

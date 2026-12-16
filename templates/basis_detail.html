@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ b.title }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url('/basis') }}">根拠マスタ</a> / {{ b.lineage_code }}</nav>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">{{ b.title }}</h1>
+    <span class="badge text-bg-light border">{{ b.category }}</span>
+    {% if b.is_sample %}<span class="badge text-bg-warning">サンプル（要確認）</span>{% endif %}
+    {% if b.is_valid_on(today) %}<span class="badge lv lv-ok">適用中</span>{% else %}<span class="badge text-bg-secondary">適用期間外</span>{% endif %}
+  </div>
+  {% if user.has_role('editor') %}
+  <div class="d-flex gap-2">
+    <a class="btn btn-primary" href="{{ url('/basis/' ~ b.id ~ '/revise') }}">改定版を登録</a>
+    <a class="btn btn-outline-secondary" href="{{ url('/basis/' ~ b.id ~ '/edit') }}">誤記を訂正</a>
+  </div>
+  {% endif %}
+</div>
+<div class="card card-body mb-3">
+  <dl class="row mb-0 kv">
+    <dt class="col-sm-3">根拠（告示・通知・規程等）</dt><dd class="col-sm-9">{{ b.reference or '—' }}</dd>
+    <dt class="col-sm-3">掲示義務の内容</dt><dd class="col-sm-9 pre">{{ b.requirement or '—' }}</dd>
+    <dt class="col-sm-3">院内掲示／Web掲載</dt><dd class="col-sm-9">{{ '要' if b.requires_onsite else '不要' }}／{{ '要' if b.requires_web else '不要' }}</dd>
+    <dt class="col-sm-3">適用期間</dt><dd class="col-sm-9">{{ b.valid_from|d or '（指定なし）' }}〜{{ b.valid_to|d }}</dd>
+    {% if b.source_system %}<dt class="col-sm-3">取込元</dt><dd class="col-sm-9">{{ b.source_system }}</dd>{% endif %}
+    {% if b.note %}<dt class="col-sm-3">備考</dt><dd class="col-sm-9 pre">{{ b.note }}</dd>{% endif %}
+  </dl>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header fw-bold">この根拠に基づく掲示事項</div>
+      <ul class="list-group list-group-flush">{% for it in items %}<li class="list-group-item"><a href="{{ url('/items/' ~ it.id) }}">{{ it.code }} {{ it.name }}</a></li>{% else %}<li class="list-group-item text-muted">なし</li>{% endfor %}</ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header fw-bold">版の履歴（{{ b.lineage_code }}）</div>
+      <ul class="list-group list-group-flush small">{% for h in history %}<li class="list-group-item {% if h.id == b.id %}active-row{% endif %}"><a href="{{ url('/basis/' ~ h.id) }}">{{ h.valid_from|d or '（指定なし）' }}〜{{ h.valid_to|d }}</a>　{{ h.title }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

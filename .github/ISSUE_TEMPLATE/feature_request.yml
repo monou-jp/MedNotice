@@ -1,0 +1,20 @@
+name: 機能の提案
+description: 新しい機能や改善を提案する
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っていること・実現したいこと
+      description: 現場でどのような運用をしていて、何が不便か
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案する機能
+  - type: textarea
+    id: alt
+    attributes:
+      label: 代わりの方法・参考情報
+      description: 現在の回避策、根拠となる法令・通知など

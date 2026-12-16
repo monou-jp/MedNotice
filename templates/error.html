@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}エラー{% endblock %}
+{% block content %}
+<div class="card mx-auto mt-5" style="max-width:560px">
+  <div class="card-body">
+    <h1 class="h4">{{ {403:'権限がありません', 404:'ページが見つかりません', 400:'リクエストが不正です'}.get(code, 'エラー') }}</h1>
+    <p class="text-muted">{{ message }}</p>
+    <a class="btn btn-primary" href="{{ url('/') }}">トップへ戻る</a>
+  </div>
+</div>
+{% endblock %}

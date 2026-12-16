@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}設定{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">設定</h1>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <form method="post" class="card card-body">
+      {{ csrf_field() }}
+      {% for k, label, typ, help in fields %}
+      <div class="mb-3">
+        {% if typ == 'bool' %}
+        <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="{{ k }}" value="1" id="s_{{ k }}" {% if vals[k] == '1' %}checked{% endif %}><label class="form-check-label" for="s_{{ k }}">{{ label }}</label></div>
+        {% else %}
+        <label class="form-label" for="s_{{ k }}">{{ label }}</label>
+        <input class="form-control" id="s_{{ k }}" name="{{ k }}" value="{{ vals[k] }}" {% if typ == 'number' %}inputmode="numeric"{% endif %}>
+        {% endif %}
+        {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <button class="btn btn-primary">保存</button>
+    </form>
+  </div>
+  <div class="col-lg-4">
+    <div class="card card-body mb-3">
+      <h2 class="h6">リマインド</h2>
+      <p class="small text-muted">期限切れ・見直し期限・未完了作業などをまとめた文面です。院内SMTPが設定されていればメール送信できます。定期送信は <code>python manage.py remind --mail</code> をタスクスケジューラ／cronに登録してください。</p>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url('/admin/remind.txt') }}">文面を表示</a>
+        <form method="post" action="{{ url('/admin/remind') }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline-primary">今すぐ送信</button></form>
+      </div>
+    </div>
+    <div class="card card-body mb-3">
+      <h2 class="h6">掲示PDFのフォント</h2>
+      <div class="small">{{ font_info }}</div>
+      {% if '埋め込みなし' in font_info %}<div class="small text-danger mt-1">日本語フォントが埋め込まれていません。閲覧するPCによっては文字が表示されないことがあります。README「掲示PDFのフォント」を参照し、IPAexゴシック等を設定してください。</div>{% endif %}
+    </div>
+    <div class="card card-body">
+      <h2 class="h6">連携API</h2>
+      <p class="small text-muted">施設基準・届出管理システム等から根拠マスタ（掲示物の要件）をCSVで受け取ったり、状況をJSONで提供します。詳しくはREADMEを参照してください。</p>
+      {% if api_token %}
+      <label class="form-label small">APIトークン</label>
+      <input class="form-control form-control-sm font-monospace mb-2" value="{{ api_token }}" readonly data-select>
+      {% else %}<div class="small mb-2">APIは無効です。</div>{% endif %}
+      <div class="d-flex gap-2">
+        <form method="post" action="{{ url('/admin/api-token') }}">{{ csrf_field() }}<button class="btn btn-sm btn-outline-primary">{{ '再発行' if api_token else '発行して有効化' }}</button></form>
+        {% if api_token %}<form method="post" action="{{ url('/admin/api-token') }}">{{ csrf_field() }}<input type="hidden" name="disable" value="1"><button class="btn btn-sm btn-outline-danger">無効化</button></form>{% endif %}
+      </div>
+    </div>
+    {% if demo %}
+    <div class="card card-body mt-3 border-warning">
+      <h2 class="h6">デモデータ</h2>
+      <form method="post" action="{{ url('/admin/demo-reset') }}" data-confirm="デモデータを初期状態に戻しますか？">{{ csrf_field() }}<button class="btn btn-sm btn-warning">今すぐ初期状態に戻す</button></form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

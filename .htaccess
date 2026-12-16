@@ -1,0 +1,46 @@
+# ==============================================================================
+# MedNotice - Apache / レンタルサーバ（CGI）用設定 (.htaccess)
+#   詳しくは docs/install.md の「レンタルサーバ（CGI）で動かす」を参照してください。
+# ==============================================================================
+
+# 公開デモとして動かす場合だけ有効にする（一定時間ごとに全データがダミーに戻ります）
+# SetEnv MEDNOTICE_DEMO 1
+# HTTPS で公開している場合は有効にする
+# SetEnv MEDNOTICE_COOKIE_SECURE 1
+# データを公開ディレクトリの外に置く場合（推奨）
+# SetEnv MEDNOTICE_DATA_DIR /home/USER/mednotice-data
+
+# CGI の実行を許可し、ディレクトリ一覧表示を無効化
+Options +ExecCGI -Indexes
+
+# index.cgi を優先的に読み込む
+DirectoryIndex index.cgi
+
+# .cgi ファイルを CGI スクリプトとして認識
+AddHandler cgi-script .cgi
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # 内部用フォルダ（データ・テンプレート・ソースコード等）への直接アクセス禁止
+    RewriteRule ^(data|data-demo|lib|mednotice|sample_data|templates|fonts|tests|docs|\.git|\.github)(/|$) - [F,L]
+
+    # 実在する静的ファイル（static 配下の CSS/JS/画像等）はそのまま配信
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # それ以外のすべてのリクエストを index.cgi へルーティング
+    RewriteRule ^(.*)$ index.cgi/$1 [L,QSA]
+</IfModule>
+
+# データベース・バックアップ・Python スクリプト・テンプレート等の直接ダウンロードを禁止
+# （mod_rewrite が使えない環境向けの保険。data/ には起動時に .htaccess が自動作成されます）
+<FilesMatch "(\.(sqlite3|sqlite3-wal|sqlite3-shm|sqlite3-journal|db|py|pyc|html|csv|md|json|env|sh|bat|zip|txt|ini|cfg|toml|yml|yaml|log)|^LICENSE|^requirements.*)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

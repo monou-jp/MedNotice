@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field, state_badge, check_badge with context %}
+{% block title %}Web掲載{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <h1 class="h3 mb-0">Web掲載</h1>
+  <div class="d-flex flex-wrap gap-2 no-print">
+    <a class="btn btn-primary" href="{{ url('/web/export') }}">ホームページ用HTMLを書き出す</a>
+    {% if user.has_role('editor') %}
+    <form method="post" action="{{ url('/web/check-all') }}">{{ csrf_field() }}<button class="btn btn-outline-secondary" {% if not check_enabled %}disabled title="設定でURL点検を有効にすると使えます"{% endif %}>掲載先URLを一括点検</button></form>
+    {% endif %}
+  </div>
+</div>
+{% if not check_enabled %}<div class="alert alert-light border small">URL点検はオフです（閉域網向けの既定値）。このサーバからホームページにアクセスできる場合は、管理 → 設定 で有効にできます。オフの間も掲載記録・版ずれの検出は使えます。</div>{% endif %}
+
+{% set mism = rows|selectattr('mismatch')|list %}
+{% set bad = rows|rejectattr('state', 'eq', 'ok')|list %}
+{% if mism or bad %}
+<div class="alert alert-danger">
+  {% if mism %}<div class="fw-bold">院内掲示とWeb掲載で版が異なる事項：{{ mism|length }}件</div>{% endif %}
+  {% if bad %}<div>現行版がWebに載っていない掲載先：{{ bad|length }}件</div>{% endif %}
+</div>
+{% endif %}
+{% if no_target %}
+<div class="alert alert-warning small">Web掲載が必要なのに掲載先URLが未登録：{% for i in no_target %}<a href="{{ url('/items/' ~ i.id) }}#web">{{ i.code }} {{ i.name }}</a>{% if not loop.last %}、{% endif %}{% endfor %}</div>
+{% endif %}
+
+<div class="table-responsive card">
+<table class="table align-middle mb-0 table-wide">
+  <thead class="table-light"><tr><th>掲示事項</th><th>掲載先</th><th>現行版</th><th>Web掲載中</th><th>院内掲示中</th><th>URL点検</th><th class="no-print"></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="{% if r.mismatch %}table-danger{% endif %}">
+    <td><a href="{{ url('/items/' ~ r.t.item.id) }}#web">{{ r.t.item.code }} {{ r.t.item.name }}</a></td>
+    <td class="url-cell small">{{ r.t.label }}<br><a href="{{ r.t.url|safe_url }}" target="_blank" rel="noopener">{{ r.t.url }}</a></td>
+    <td>{{ r.cur.label if r.cur else '—' }}</td>
+    <td>{{ state_badge(r.state) }} {{ r.wp.version.label if r.wp else '' }}</td>
+    <td class="small">{% for n in r.onsite_vers %}第{{ n }}版{% if not loop.last %}・{% endif %}{% else %}—{% endfor %}{% if r.mismatch %}<br><span class="badge lv lv-danger">版ずれ</span>{% endif %}</td>
+    <td>{{ check_badge(r.t.last_check_result) }}<div class="small text-muted">{{ r.t.last_check_at|dtm }}</div></td>
+    <td class="no-print text-nowrap">
+      {% if user.has_role('editor') %}
+      {% if r.cur and r.state != 'ok' %}<form method="post" action="{{ url('/web-targets/' ~ r.t.id ~ '/publish') }}" class="d-inline">{{ csrf_field() }}<input type="hidden" name="back" value="/web"><button class="btn btn-sm btn-success">掲載済にする</button></form>{% endif %}
+      {% if check_enabled %}<form method="post" action="{{ url('/web-targets/' ~ r.t.id ~ '/check') }}" class="d-inline">{{ csrf_field() }}<input type="hidden" name="back" value="/web"><button class="btn btn-sm btn-outline-secondary">点検</button></form>{% endif %}
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="7" class="text-muted">掲載先が登録されていません。</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small text-muted mt-2">「掲載済にする」は、ホームページに現行版を掲載したことを記録します。URL点検では、書き出したHTMLに含まれる版マーカー（<code>mednotice:コード:v版</code>）を探して現行版かどうかを判定します。</p>
+{% endblock %}

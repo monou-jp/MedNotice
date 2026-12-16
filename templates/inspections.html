@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}点検記録{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">点検記録</h1>
+{% if due %}
+<div class="card mb-3 border-warning">
+  <div class="card-header fw-bold">点検時期の掲示場所</div>
+  <div class="list-group list-group-flush">
+    {% for l in due %}
+    <div class="list-group-item d-flex justify-content-between align-items-center">
+      <span>{{ l.name }} <span class="small text-muted">前回 {{ l.last_inspected|d or '未実施' }}{% if l.next_inspection %}・予定 {{ l.next_inspection|d }}{% endif %}</span></span>
+      {% if user.has_role('poster') %}<a class="btn btn-sm btn-primary" href="{{ url('/locations/' ~ l.id ~ '/inspect') }}">点検する</a>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+<div class="table-responsive card">
+<table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>点検日</th><th>掲示場所</th><th>点検者</th><th>結果</th><th>指摘</th></tr></thead>
+  <tbody>
+  {% for i in rows %}
+  {% set ng = i.results|selectattr('result', 'ne', 'ok')|list %}
+  <tr>
+    <td><a href="{{ url('/inspections/' ~ i.id) }}">{{ i.inspected_on|d }}</a></td>
+    <td>{{ i.location.name }}</td>
+    <td>{{ i.inspector.display_name if i.inspector else '' }}</td>
+    <td>{% if i.overall == 'ok' %}<span class="badge lv lv-ok">適正</span>{% else %}<span class="badge lv lv-danger">要対応あり</span>{% endif %}</td>
+    <td class="small">{% for r in ng %}{{ r.item.name }}：{{ r.result_label }}{% if not loop.last %}、{% endif %}{% endfor %}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="text-muted">点検記録はありません。</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

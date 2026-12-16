@@ -1,0 +1,13 @@
+# 改行コードを LF に統一（CGI の shebang 行が CRLF だと Apache で起動できないため）
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.zip binary
+*.ttf binary
+*.ttc binary

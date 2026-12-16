@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}掲示場所{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <h1 class="h3 mb-0">掲示場所・点検</h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url('/inspections') }}">点検記録</a>
+    {% if user.has_role('editor') %}<a class="btn btn-primary" href="{{ url('/locations/new') }}">＋ 掲示場所を登録</a>{% endif %}
+  </div>
+</div>
+<div class="row g-3">
+{% for r in rows %}
+  {% set loc = r.loc %}
+  <div class="col-md-6 col-xl-4">
+    <a class="card loc-card h-100 {% if not loc.active %}opacity-50{% endif %}" href="{{ url('/locations/' ~ loc.id) }}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between">
+          <div><code class="small">{{ loc.code }}</code> <span class="fw-bold">{{ loc.name }}</span></div>
+          {% if r.bad %}<span class="badge lv lv-danger">要対応 {{ r.bad }}</span>{% elif r.total %}<span class="badge lv lv-ok">適正</span>{% endif %}
+        </div>
+        <div class="small text-muted mt-1">{{ loc.area }} {{ loc.floor }} {{ loc.department.name if loc.department else '' }}{% if not loc.active %}（使用停止）{% endif %}</div>
+        <div class="progress mt-2" style="height:6px">{% if r.total %}<div class="progress-bar bg-success" style="width:{{ (r.ok / r.total * 100)|round }}%"></div>{% endif %}</div>
+        <div class="d-flex justify-content-between small mt-1">
+          <span>掲示 {{ r.ok }}/{{ r.total }}</span>
+          <span>{% if r.open_tasks %}差し替え {{ r.open_tasks }}件{% endif %}</span>
+          <span class="{% if loc.next_inspection and loc.next_inspection < today %}text-danger fw-bold{% elif not loc.last_inspected %}text-warning{% endif %}">点検 {{ loc.last_inspected|d('%m/%d') or '未実施' }}{% if loc.next_inspection %}→{{ loc.next_inspection|d('%m/%d') }}{% endif %}</span>
+        </div>
+      </div>
+    </a>
+  </div>
+{% else %}
+  <div class="col-12 text-muted">掲示場所が登録されていません。</div>
+{% endfor %}
+</div>
+{% endblock %}

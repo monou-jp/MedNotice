@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import photo_strip with context %}
+{% block title %}点検記録{% endblock %}
+{% block content %}
+<nav class="small mb-2 no-print"><a href="{{ url('/inspections') }}">点検記録</a> / <a href="{{ url('/locations/' ~ ins.location.id) }}">{{ ins.location.name }}</a></nav>
+<div class="d-flex justify-content-between align-items-start">
+  <h1 class="h4">掲示点検記録：{{ ins.location.name }}</h1>
+  <button class="btn btn-outline-secondary btn-sm no-print" data-print>印刷</button>
+</div>
+<div class="mb-3">点検日 {{ ins.inspected_on|d }}　点検者 {{ ins.inspector.display_name if ins.inspector else '' }}　結果 {% if ins.overall == 'ok' %}<span class="badge lv lv-ok">適正</span>{% else %}<span class="badge lv lv-danger">要対応あり</span>{% endif %}</div>
+<div class="table-responsive card mb-3">
+<table class="table mb-0">
+  <thead class="table-light"><tr><th>掲示事項</th><th>あるべき版</th><th>結果</th><th>メモ</th></tr></thead>
+  <tbody>
+  {% for r in ins.results %}
+  <tr><td>{{ r.item.code }} {{ r.item.name }}</td><td>{{ r.expected_version.label if r.expected_version else '—' }}</td>
+    <td>{% if r.result == 'ok' %}<span class="badge lv lv-ok">{{ r.result_label }}</span>{% else %}<span class="badge lv lv-danger">{{ r.result_label }}</span>{% endif %}</td><td>{{ r.note }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if ins.note %}<div class="card card-body mb-3 pre">{{ ins.note }}</div>{% endif %}
+<div>{{ photo_strip(ins.photos()) }}</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}バックアップ・復元{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">バックアップ・復元</h1>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header fw-bold">バックアップ</div>
+      <div class="card-body">
+        <p class="small">データベースと添付ファイル（掲示内容のPDF・画像、掲示写真）を1つのZIPにまとめます。稼働中でも整合性のとれた状態で取得できます。</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-primary" href="{{ url('/admin/backup/download') }}">今すぐダウンロード</a>
+          <form method="post" action="{{ url('/admin/backup/create') }}">{{ csrf_field() }}<button class="btn btn-outline-primary">サーバ上に保存</button></form>
+        </div>
+        <div class="small text-muted mt-3">定期バックアップは <code>python manage.py backup --keep 30</code> をタスクスケジューラ／cronに登録してください。保存先：<code>{{ backup_dir }}</code>（別ディスク・NASへのコピーを推奨）</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header fw-bold">サーバ上のバックアップ</div>
+      <ul class="list-group list-group-flush small">
+        {% for b in backups[:30] %}<li class="list-group-item d-flex justify-content-between"><span>{{ b.name }}</span><a href="{{ url('/admin/backup/file/' ~ b.name) }}">ダウンロード</a></li>{% else %}<li class="list-group-item text-muted">ありません</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-danger">
+      <div class="card-header fw-bold text-danger">復元</div>
+      <div class="card-body">
+        <p class="small">現在のデータをバックアップZIPの内容で置き換えます。復元前の状態は自動でサーバ上にバックアップされます。復元後は全員ログインし直しになります。</p>
+        <form method="post" action="{{ url('/admin/backup/restore') }}" enctype="multipart/form-data">
+          {{ csrf_field() }}
+          <input class="form-control mb-2" type="file" name="file" accept=".zip" required>
+          <label class="form-label small">確認のため「復元する」と入力</label>
+          <input class="form-control mb-2" name="confirm" autocomplete="off">
+          <button class="btn btn-danger">復元を実行</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

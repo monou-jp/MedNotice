@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "macros.html" import version_badge with context %}
+{% block title %}改定・承認{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">改定・承認</h1>
+<p class="text-muted small">流れ：編集担当が新しい版を作成 → 承認申請 → 承認者が承認（適用日を決定）→ 掲示場所・掲載先ごとに差し替え作業が作られる → 掲示担当・HP担当が完了登録</p>
+{% macro vtable(rows, empty, show_eff=false) %}
+<div class="table-responsive card mb-4">
+<table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>掲示事項</th><th>版</th><th>改定内容</th><th>{{ '適用日' if show_eff else '申請・作成' }}</th></tr></thead>
+  <tbody>
+  {% for v in rows %}
+  <tr>
+    <td><a href="{{ url('/versions/' ~ v.id) }}">{{ v.item.code }} {{ v.item.name }}</a></td>
+    <td>{{ version_badge(v) }}</td>
+    <td class="small">{{ v.change_summary }}</td>
+    <td class="small text-nowrap">{% if show_eff %}{{ v.effective_from|d }}{% else %}{{ (v.submitted_by or v.created_by).display_name if (v.submitted_by or v.created_by) else '' }}<br>{{ (v.submitted_at or v.created_at)|dtm }}{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="4" class="text-muted">{{ empty }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+<h2 class="h5">承認待ち</h2>
+{{ vtable(pending, '承認待ちの版はありません。') }}
+<h2 class="h5">承認済・適用待ち</h2>
+{{ vtable(upcoming, '適用待ちの版はありません。', true) }}
+<h2 class="h5">下書き・差戻し</h2>
+{{ vtable(drafts, '下書きはありません。') }}
+{% endblock %}

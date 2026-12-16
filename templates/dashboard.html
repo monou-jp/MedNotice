@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "macros.html" import level_badge with context %}
+{% block title %}状況{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-end justify-content-between mb-3 gap-2">
+  <div>
+    <h1 class="h3 mb-0">掲示・掲載の状況</h1>
+    <div class="text-muted small">{{ today|d }} 時点</div>
+  </div>
+  <div class="d-flex gap-2 no-print">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url('/admin/remind.txt') }}" target="_blank">リマインド文面</a>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url('/reports/audit') }}">監査用一覧</a>
+  </div>
+</div>
+
+<div class="row g-2 mb-4 kpis">
+  <div class="col-6 col-md-4 col-lg-2"><a class="kpi kpi-danger" href="{{ url('/items?lv=danger') }}"><div class="n">{{ counts.danger }}</div><div class="l">要対応の事項</div></a></div>
+  <div class="col-6 col-md-4 col-lg-2"><a class="kpi kpi-warning" href="{{ url('/items?lv=warning') }}"><div class="n">{{ counts.warning }}</div><div class="l">注意の事項</div></a></div>
+  <div class="col-6 col-md-4 col-lg-2"><a class="kpi kpi-ok" href="{{ url('/items?lv=ok') }}"><div class="n">{{ counts.ok + counts.info }}</div><div class="l">適正な事項</div></a></div>
+  <div class="col-6 col-md-4 col-lg-2"><a class="kpi" href="{{ url('/tasks') }}"><div class="n">{{ open_tasks|length }}</div><div class="l">未完了の差し替え</div></a></div>
+  <div class="col-6 col-md-4 col-lg-2"><a class="kpi" href="{{ url('/approvals') }}"><div class="n">{{ pending|length }}</div><div class="l">承認待ち</div></a></div>
+  <div class="col-6 col-md-4 col-lg-2"><a class="kpi" href="{{ url('/inspections') }}"><div class="n">{{ inspection_due|length }}</div><div class="l">点検時期の場所</div></a></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header fw-bold">要対応・注意の内訳</div>
+      <div class="list-group list-group-flush">
+        {% set ns = namespace(any=false) %}
+        {% for code, label in groups %}
+          {% set rows = by_code.get(code) %}
+          {% if rows %}{% set ns.any = true %}
+          <details class="list-group-item alert-group">
+            <summary class="d-flex justify-content-between align-items-center">
+              <span>{{ level_badge(rows[0][1]) }} {{ label }}</span>
+              <span class="badge text-bg-light">{{ rows|length }}件</span>
+            </summary>
+            <ul class="mt-2 mb-1 small">
+              {% for s, lv, msg in rows %}
+              <li><a href="{{ url('/items/' ~ s.item.id) }}">{{ s.item.code }} {{ s.item.name }}</a> — {{ msg }}</li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+        {% endfor %}
+        {% if not ns.any %}<div class="list-group-item text-success">要対応事項はありません。</div>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between"><span class="fw-bold">未完了の差し替え作業</span><a href="{{ url('/tasks') }}" class="small">すべて</a></div>
+      <ul class="list-group list-group-flush small">
+        {% for t in open_tasks[:8] %}
+        <li class="list-group-item">
+          <span class="badge kind kind-{{ t.kind }}">{{ t.kind_label }}</span>
+          <a href="{{ url('/items/' ~ t.item.id) }}">{{ t.item.name }}</a>
+          <span class="text-muted">→ {% if t.location %}{{ t.location.name }}{% elif t.web_target %}{{ t.web_target.label or t.web_target.url }}{% endif %}</span>
+          {% if t.due_date and t.due_date < today %}<span class="badge lv lv-danger">期日超過</span>{% endif %}
+        </li>
+        {% else %}<li class="list-group-item text-muted">ありません</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header fw-bold">承認待ち</div>
+      <ul class="list-group list-group-flush small">
+        {% for v in pending %}
+        <li class="list-group-item"><a href="{{ url('/versions/' ~ v.id) }}">{{ v.item.code }} {{ v.item.name }} {{ v.label }}</a> <span class="text-muted">申請 {{ v.submitted_at|dtm }}</span></li>
+        {% else %}<li class="list-group-item text-muted">ありません</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header fw-bold">点検時期の掲示場所</div>
+      <ul class="list-group list-group-flush small">
+        {% for loc in inspection_due %}
+        <li class="list-group-item d-flex justify-content-between"><a href="{{ url('/locations/' ~ loc.id) }}">{{ loc.name }}</a><span class="text-muted">前回 {{ loc.last_inspected|d or '未実施' }}</span></li>
+        {% else %}<li class="list-group-item text-muted">ありません</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

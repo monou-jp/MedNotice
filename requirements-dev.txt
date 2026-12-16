@@ -1,0 +1,4 @@
+# 開発・テスト用（運用には requirements.txt だけで十分です）
+-r requirements.txt
+pytest>=8
+WebTest>=3

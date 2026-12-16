@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}根拠マスタ{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url('/basis') }}">根拠マスタ</a>{% if b %} / <a href="{{ url('/basis/' ~ b.id) }}">{{ b.lineage_code }}</a>{% endif %}</nav>
+<h1 class="h4">{{ {'new':'根拠の登録','edit':'根拠の訂正','revise':'改定版の登録'}[mode] }}</h1>
+{% if mode == 'revise' %}<div class="alert alert-info small">制度改定などで内容が変わる場合に使います。新しい版を登録すると、旧版（{{ b.valid_from|d or '指定なし' }}〜）の適用終了日が「新しい適用開始日の前日」に設定され、紐づく掲示事項は新版にも引き継がれます。関連する掲示事項の見直し期限は自動で前倒しされます。</div>
+{% elif mode == 'edit' %}<div class="alert alert-light border small">誤記の訂正用です（履歴は残りません。変更は操作ログに記録されます）。制度の改定は「改定版を登録」を使ってください。</div>{% endif %}
+<form method="post" class="card card-body" style="max-width:900px">
+  {{ csrf_field() }}
+  <div class="row g-3">
+    <div class="col-md-3"><label class="form-label">系列コード <span class="req">*</span></label><input class="form-control" name="lineage_code" value="{{ b.lineage_code if b else '' }}" {% if mode == 'revise' %}readonly{% endif %} required placeholder="B-001"><div class="form-text">版をまたいで共通のコード</div></div>
+    <div class="col-md-3"><label class="form-label">区分</label><select class="form-select" name="category">{% for c in BASIS_CATEGORIES %}<option {% if b and b.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label">名称 <span class="req">*</span></label><input class="form-control" name="title" value="{{ b.title if b else '' }}" required></div>
+    <div class="col-12"><label class="form-label">根拠（告示・通知・法令・規程の名称や番号）</label><input class="form-control" name="reference" value="{{ b.reference if b else '' }}"></div>
+    <div class="col-12"><label class="form-label">掲示義務の内容（要約）</label><textarea class="form-control" name="requirement" rows="3">{{ b.requirement if b else '' }}</textarea></div>
+    <div class="col-12">
+      <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="requires_onsite" value="1" id="ro" {% if not b or b.requires_onsite %}checked{% endif %}><label class="form-check-label" for="ro">院内掲示が必要</label></div>
+      <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="requires_web" value="1" id="rw" {% if b and b.requires_web %}checked{% endif %}><label class="form-check-label" for="rw">Web掲載が必要</label></div>
+      <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="is_sample" value="1" id="sm" {% if b and b.is_sample and mode != 'revise' %}checked{% endif %}><label class="form-check-label" for="sm">サンプル（未確認）</label></div>
+    </div>
+    <div class="col-md-4"><label class="form-label">適用開始日{% if mode == 'revise' %} <span class="req">*</span>{% endif %}</label><input class="form-control" type="date" name="valid_from" value="{{ b.valid_from.isoformat() if b and b.valid_from and mode != 'revise' else '' }}" {% if mode == 'revise' %}required{% endif %}></div>
+    <div class="col-md-4"><label class="form-label">適用終了日</label><input class="form-control" type="date" name="valid_to" value="{{ b.valid_to.isoformat() if b and b.valid_to and mode != 'revise' else '' }}"><div class="form-text">空欄＝現在も有効</div></div>
+    <div class="col-md-4"><label class="form-label">取込元</label><input class="form-control" name="source_system" value="{{ b.source_system if b else '' }}" placeholder="例：施設基準管理システム"></div>
+    <div class="col-12"><label class="form-label">備考</label><textarea class="form-control" name="note" rows="2">{{ b.note if b else '' }}</textarea></div>
+  </div>
+  <div class="mt-3"><button class="btn btn-primary">保存</button></div>
+</form>
+{% endblock %}

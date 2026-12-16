@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}ユーザー{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-end mb-3">
+  <h1 class="h3 mb-0">ユーザー</h1>
+  <a class="btn btn-primary" href="{{ url('/admin/users/new') }}">＋ ユーザーを追加</a>
+</div>
+<div class="card card-body small mb-3">
+  <div class="fw-bold mb-1">権限の区分（上位は下位の操作をすべて含む）</div>
+  <ul class="mb-0">
+    <li><b>閲覧</b>：台帳・状況・監査用一覧の閲覧、PDF出力</li>
+    <li><b>掲示担当</b>：差し替え（院内）の完了登録、掲示写真・点検の記録</li>
+    <li><b>編集</b>：掲示事項・版の作成と改定申請、Web掲載の記録、根拠マスタ・掲示場所の編集、CSV取込</li>
+    <li><b>承認</b>：改定の承認・差戻し、掲示事項の廃止</li>
+    <li><b>管理者</b>：ユーザー・設定・バックアップ・操作ログ</li>
+  </ul>
+</div>
+<div class="table-responsive card">
+<table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>ログインID</th><th>氏名</th><th>権限</th><th>部署</th><th>状態</th><th>最終ログイン</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+  <tr class="{% if not u.active %}text-muted{% endif %}">
+    <td><a href="{{ url('/admin/users/' ~ u.id) }}"><code>{{ u.username }}</code></a></td>
+    <td>{{ u.display_name }}</td><td>{{ u.role_label }}</td><td>{{ u.department.name if u.department else '' }}</td>
+    <td>{% if not u.active %}無効{% elif u.is_locked %}ロック中{% else %}有効{% endif %}</td>
+    <td class="small">{{ u.last_login_at|dtm }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

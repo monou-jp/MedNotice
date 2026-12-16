@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field with context %}
+{% block title %}CSV取込・出力{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">CSV取込・出力</h1>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header fw-bold">取込（既存のExcel台帳からの移行）</div>
+      <div class="card-body">
+        <ol class="small">
+          <li>テンプレートをダウンロードし、Excelで既存台帳の列を貼り付けます。</li>
+          <li>「CSV UTF-8」または通常の「CSV（Shift_JIS）」で保存します（どちらでも取り込めます）。</li>
+          <li><b>根拠マスタ → 掲示場所 → 掲示事項</b>の順に取り込むと、コードで自動的に紐付きます。</li>
+        </ol>
+        <div class="small mb-3">テンプレート：
+          <a href="{{ url('/admin/csv/template/basis') }}">根拠マスタ</a>／
+          <a href="{{ url('/admin/csv/template/locations') }}">掲示場所</a>／
+          <a href="{{ url('/admin/csv/template/items') }}">掲示事項</a>
+        </div>
+        <form method="post" action="{{ url('/admin/csv/import') }}" enctype="multipart/form-data">
+          {{ csrf_field() }}
+          <div class="row g-2">
+            <div class="col-md-4"><select class="form-select" name="kind"><option value="basis">根拠マスタ</option><option value="locations">掲示場所</option><option value="items">掲示事項</option></select></div>
+            <div class="col-md-8"><input class="form-control" type="file" name="file" accept=".csv,text/csv" required></div>
+          </div>
+          <button class="btn btn-primary mt-2">取り込む</button>
+        </form>
+        <hr>
+        <div class="small text-muted">
+          <div class="fw-bold">取込のルール</div>
+          <ul class="mb-0">
+            <li>同じコードの行は上書き更新、新しいコードは追加します。</li>
+            <li>要否の列は「要／不要」「○／×」「1／0」のどれでも構いません。</li>
+            <li>根拠マスタは「系列コード＋適用開始」で版を区別します。適用開始が新しい行は改定版として追加され、旧版は前日で締められます。</li>
+            <li>掲示事項の「掲示見出し」「本文」を入れると、版が未登録の事項に第1版（現行版）を作成します。</li>
+            <li>複数の根拠・場所・URLは「;」で区切ります。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header fw-bold">出力</div>
+      <ul class="list-group list-group-flush">
+        {% for k, (label, fn, role) in exports.items() if user.has_role(role) %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">{{ label }}<a class="btn btn-sm btn-outline-primary" href="{{ url('/admin/csv/export/' ~ k) }}">CSV</a></li>
+        {% endfor %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">監査用 掲示事項一覧<a class="btn btn-sm btn-outline-primary" href="{{ url('/reports/audit.csv') }}">CSV</a></li>
+      </ul>
+      <div class="card-body small text-muted">Excelでそのまま開けるよう、BOM付きUTF-8で出力します。</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
